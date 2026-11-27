@@ -59,7 +59,7 @@ int main(int argc, char *argv[]) {
     printf("Sy  = %f\n", s.Sy);
     printf("Sty = %f\n", s.Sty);
 
-    //continuar aqui
+    //continuar aqui...
 
     return 0;
 }
