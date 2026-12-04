@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <math.h>
 #include <float.h>
 
@@ -84,14 +85,49 @@ static int calcular_ajuste(Somatorios s, Ajuste *ajuste) {
     return 1;
 }
 
+//R2 calculado em cima de y=ln(N), que foi onde o ajuste foi feito
+static double calcular_r2(double t[], double y[], int n, Ajuste ajuste) {
+    double media = 0.0, sq_res = 0.0, sq_tot = 0.0;
+    int i;
+    for (i = 0; i < n; i++) {
+        media += y[i];
+    }
+    media /= n;
+    for (i = 0; i < n; i++) {
+        double res = y[i] - (ajuste.a0 + ajuste.beta1 * t[i]);
+        sq_res += res * res;
+        sq_tot += (y[i] - media) * (y[i] - media);
+    }
+    return 1.0 - sq_res / sq_tot;
+}
+
+//isolando t em N=beta0*e^(beta1*t): t=(ln(N)-a0)/beta1
+static int estimar_idade(Ajuste ajuste, double N, double *idade) {
+    if (N <= 0.0 || ajuste.beta1 == 0.0) {
+        return 0;
+    }
+    *idade = (log(N) - ajuste.a0) / ajuste.beta1;
+    return isfinite(*idade);
+}
+
 int main(int argc, char *argv[]) {
     double t[100], N[100], y[100];
     int n = 0;
     FILE *arq;
 
+    double N_amostra = 53307321157.0; //valor pedido no enunciado
+
     if (argc < 2) {
-        printf("Uso: %s arquivo.txt\n", argv[0]);
+        printf("Uso: %s arquivo.txt [N_amostra]\n", argv[0]);
         return 1;
+    }
+    if (argc >= 3) {
+        char *fim;
+        N_amostra = strtod(argv[2], &fim);
+        if (*fim != '\0' || !isfinite(N_amostra) || N_amostra <= 0.0) {
+            fprintf(stderr, "N_amostra precisa ser um numero finito e positivo.\n");
+            return 1;
+        }
     }
 
     arq = fopen(argv[1], "r");
@@ -135,6 +171,14 @@ int main(int argc, char *argv[]) {
     printf("a0    = %.12g\n", ajuste.a0);
     printf("beta0 = %.12g\n", ajuste.beta0);
     printf("beta1 = %.12g\n", ajuste.beta1);
+    printf("R2    = %.6f\n", calcular_r2(t, y, n, ajuste));
+
+    double idade;
+    if (!estimar_idade(ajuste, N_amostra, &idade)) {
+        fprintf(stderr, "Nao foi possivel estimar a idade da amostra.\n");
+        return 1;
+    }
+    printf("\nN = %.0f -> idade estimada = %.2f anos\n", N_amostra, idade);
 
     return 0;
 }
